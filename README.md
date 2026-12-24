@@ -6,7 +6,7 @@ Unblock-File -LiteralPath @(
   &#x20;   "C:\\Downloads\\plik3.pdf"
 )
 
-### or
+**or**
 
 Unblock-File -LiteralPath @(
   &#x20;   "C:\\Downloads\\plik1.zip",
