@@ -1,0 +1,1838 @@
+<!DOCTYPE html>
+<html lang="pl">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Comment Stripper</title>
+  <style>
+    :root {
+      color-scheme: dark;
+      --bg: #0d1117;
+      --surface: #161b22;
+      --elevated: #1c222d;
+      --code-bg: #090d13;
+      --border: #2d3544;
+      --text: #e6edf3;
+      --muted: #8b949e;
+      --accent: #2f81f7;
+      --accent-hover: #4493f8;
+      --mark-bg: rgba(248, 81, 73, 0.25);
+      --mark-text: #ffa198;
+      --mark-border: rgba(248, 81, 73, 0.45);
+      --success: #3fb950;
+      --mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", "Courier New", monospace;
+    }
+
+    *, *::before, *::after {
+      box-sizing: border-box;
+    }
+
+    * {
+      scrollbar-width: thin;
+      scrollbar-color: var(--border) var(--code-bg);
+    }
+
+    ::-webkit-scrollbar {
+      width: 10px;
+      height: 10px;
+    }
+
+    ::-webkit-scrollbar-track {
+      background: var(--code-bg);
+    }
+
+    ::-webkit-scrollbar-thumb {
+      background: var(--border);
+      border-radius: 6px;
+      border: 2px solid var(--code-bg);
+    }
+
+    ::-webkit-scrollbar-thumb:hover {
+      background: var(--muted);
+    }
+
+    body {
+      margin: 0;
+      background: var(--bg);
+      color: var(--text);
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+      font-size: 14px;
+      line-height: 1.5;
+      -webkit-font-smoothing: antialiased;
+    }
+
+    .sr-only {
+      position: absolute;
+      width: 1px;
+      height: 1px;
+      padding: 0;
+      margin: -1px;
+      overflow: hidden;
+      clip: rect(0, 0, 0, 0);
+      white-space: nowrap;
+      border: 0;
+    }
+
+    .container {
+      max-width: 980px;
+      margin: 0 auto;
+      padding: 32px 20px 64px;
+    }
+
+    header {
+      text-align: center;
+      margin-bottom: 24px;
+    }
+
+    header h1 {
+      margin: 0;
+      font-size: 28px;
+      font-weight: 700;
+      letter-spacing: -0.02em;
+    }
+
+    .dropzone {
+      background: var(--surface);
+      border: 2px dashed var(--border);
+      border-radius: 12px;
+      padding: 36px 24px;
+      text-align: center;
+      cursor: pointer;
+      transition: border-color 0.15s ease, background-color 0.15s ease;
+    }
+
+    .dropzone svg {
+      width: 36px;
+      height: 36px;
+      color: var(--accent);
+      margin-bottom: 10px;
+    }
+
+    .dropzone:hover,
+    .dropzone.drag-over {
+      border-color: var(--accent);
+      background: var(--elevated);
+    }
+
+    .dropzone-title {
+      font-size: 16px;
+      font-weight: 600;
+      margin: 0 0 24px;
+    }
+
+    .btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      padding: 8px 14px;
+      border-radius: 8px;
+      border: 1px solid var(--border);
+      background: var(--elevated);
+      color: var(--text);
+      font-family: inherit;
+      font-size: 13px;
+      font-weight: 500;
+      line-height: 1.2;
+      cursor: pointer;
+      user-select: none;
+      transition: background-color 0.15s ease, border-color 0.15s ease;
+    }
+
+    .btn:hover:not(:disabled) {
+      border-color: var(--muted);
+    }
+
+    .btn:focus-visible {
+      outline: 2px solid var(--accent);
+      outline-offset: 2px;
+    }
+
+    .btn-primary {
+      background: var(--accent);
+      border-color: var(--accent);
+      color: #ffffff;
+    }
+
+    .btn-primary:hover:not(:disabled) {
+      background: var(--accent-hover);
+      border-color: var(--accent-hover);
+    }
+
+    .btn-danger {
+      color: var(--mark-text);
+      border-color: var(--mark-border);
+      background: var(--mark-bg);
+    }
+
+    .btn-danger:hover:not(:disabled) {
+      border-color: var(--mark-text);
+    }
+
+    .btn-sm {
+      padding: 6px 12px;
+      font-size: 12px;
+    }
+
+    .bulk-bar {
+      display: none;
+      align-items: center;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: 12px;
+      margin-top: 20px;
+      padding: 12px 16px;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+    }
+
+    .bulk-bar.visible {
+      display: flex;
+    }
+
+    .bulk-info {
+      display: flex;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 12px;
+      font-size: 13px;
+    }
+
+    .bulk-count {
+      font-weight: 600;
+    }
+
+    .size-summary {
+      font-size: 12px;
+      color: var(--muted);
+      font-variant-numeric: tabular-nums;
+      white-space: nowrap;
+    }
+
+    .size-saving {
+      color: var(--success);
+      font-weight: 600;
+    }
+
+    .bulk-actions {
+      display: flex;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 8px;
+    }
+
+    .file-list {
+      display: flex;
+      flex-direction: column;
+      gap: 16px;
+      margin-top: 16px;
+    }
+
+    .file-card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      overflow: hidden;
+    }
+
+    .file-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: 10px;
+      padding: 12px 16px;
+      background: var(--elevated);
+      border-bottom: 1px solid var(--border);
+    }
+
+    .file-title-wrap {
+      display: flex;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 8px;
+      min-width: 0;
+    }
+
+    .file-name {
+      font-weight: 600;
+      font-size: 14px;
+      word-break: break-all;
+    }
+
+    .badge {
+      display: inline-block;
+      padding: 2px 8px;
+      border-radius: 999px;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      color: var(--accent-hover);
+      font-size: 11px;
+      font-weight: 600;
+    }
+
+    .file-header-right {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      margin-left: auto;
+    }
+
+    .btn-remove {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      width: 28px;
+      height: 28px;
+      padding: 0;
+      border-radius: 6px;
+      border: 1px solid transparent;
+      background: transparent;
+      color: var(--muted);
+      font-size: 18px;
+      line-height: 1;
+      cursor: pointer;
+    }
+
+    .btn-remove:hover {
+      background: var(--mark-bg);
+      border-color: var(--mark-border);
+      color: var(--mark-text);
+    }
+
+    .file-body {
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+      padding: 14px 16px;
+    }
+
+    .question-block {
+      padding: 12px 14px;
+      background: var(--elevated);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+    }
+
+    .question-title {
+      margin: 0 0 10px;
+      font-size: 13px;
+      font-weight: 600;
+    }
+
+    .info-text {
+      margin: 0;
+      color: var(--muted);
+      font-size: 13px;
+    }
+
+    .layer-options {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+    }
+
+    .layer-chip {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      padding: 6px 12px;
+      border-radius: 8px;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      font-size: 13px;
+      cursor: pointer;
+      user-select: none;
+    }
+
+    .layer-chip input {
+      margin: 0;
+      accent-color: var(--accent);
+      cursor: pointer;
+    }
+
+    .layer-count {
+      color: var(--muted);
+      font-size: 12px;
+    }
+
+    .radio-pills {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+    }
+
+    .radio-pill {
+      position: relative;
+      display: inline-flex;
+      align-items: center;
+      padding: 6px 12px;
+      border-radius: 999px;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      font-size: 12px;
+      font-weight: 500;
+      cursor: pointer;
+      user-select: none;
+    }
+
+    .radio-pill.active {
+      background: var(--accent);
+      border-color: var(--accent);
+      color: #ffffff;
+    }
+
+    .radio-pill input {
+      position: absolute;
+      opacity: 0;
+      pointer-events: none;
+    }
+
+    .file-actions {
+      display: flex;
+      align-items: center;
+      justify-content: flex-end;
+      flex-wrap: wrap;
+      gap: 8px;
+    }
+
+    .preview-container {
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      overflow: hidden;
+      background: var(--code-bg);
+    }
+
+    .preview-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+    }
+
+    .preview-col {
+      min-width: 0;
+    }
+
+    .preview-col + .preview-col {
+      border-left: 1px solid var(--border);
+    }
+
+    .preview-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 6px 12px;
+      background: var(--elevated);
+      border-bottom: 1px solid var(--border);
+      font-size: 11px;
+      font-weight: 600;
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+      color: var(--muted);
+    }
+
+    .preview-code {
+      margin: 0;
+      padding: 12px;
+      max-height: 360px;
+      overflow: auto;
+      white-space: pre;
+      font-family: var(--mono);
+      font-size: 12px;
+      line-height: 1.5;
+      color: var(--text);
+    }
+
+    .preview-code mark {
+      background: var(--mark-bg);
+      color: var(--mark-text);
+      border-radius: 2px;
+      box-shadow: inset 0 0 0 1px var(--mark-border);
+      text-decoration: line-through;
+    }
+
+    .supported-details {
+      margin-top: 28px;
+      padding: 14px 16px;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+    }
+
+    .supported-details summary {
+      cursor: pointer;
+      font-weight: 600;
+      font-size: 14px;
+      user-select: none;
+    }
+
+    .supported-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
+      gap: 12px;
+      margin-top: 14px;
+    }
+
+    .supported-card {
+      background: var(--elevated);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 12px 14px;
+    }
+
+    .supported-card h3 {
+      margin: 0 0 6px;
+      font-size: 12px;
+      font-weight: 600;
+      color: var(--text);
+    }
+
+    .supported-card p {
+      margin: 0;
+      font-size: 12px;
+      line-height: 1.55;
+      color: var(--muted);
+    }
+
+    @media (max-width: 720px) {
+      .container {
+        padding: 20px 14px 48px;
+      }
+
+      .preview-grid {
+        grid-template-columns: 1fr;
+      }
+
+      .preview-col + .preview-col {
+        border-left: none;
+        border-top: 1px solid var(--border);
+      }
+
+      .file-header-right {
+        margin-left: 0;
+      }
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <header>
+      <h1>Comment Stripper</h1>
+    </header>
+
+    <div id="dropzone" class="dropzone" role="region" aria-label="Dodawanie plików">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+        <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/>
+        <polyline points="17 8 12 3 7 8"/>
+        <line x1="12" y1="3" x2="12" y2="15"/>
+      </svg>
+      <div class="dropzone-title">Przeciągnij i upuść pliki tutaj</div>
+      <label for="fileInput" id="pickLabel" class="btn btn-primary" role="button" tabindex="0">Wybierz pliki</label>
+      <input type="file" id="fileInput" multiple class="sr-only">
+    </div>
+
+    <div id="bulkBar" class="bulk-bar">
+      <div class="bulk-info">
+        <span id="bulkCount" class="bulk-count"></span>
+        <span id="bulkSize" class="size-summary"></span>
+      </div>
+      <div class="bulk-actions">
+        <button type="button" id="btnDownloadAll" class="btn btn-sm btn-primary">Pobierz wszystkie (.zip)</button>
+        <button type="button" id="btnClearAll" class="btn btn-sm btn-danger">Wyczyść wszystkie</button>
+      </div>
+    </div>
+
+    <div id="fileList" class="file-list"></div>
+
+    <details class="supported-details">
+      <summary>Obsługiwane języki i formaty</summary>
+      <div class="supported-grid">
+        <div class="supported-card">
+          <h3>Web i znaczniki</h3>
+          <p>HTML (.html, .htm, .xhtml), XML (.xml), SVG (.svg), Vue (.vue), Svelte (.svelte), Markdown (.md, .mdx), PHP (.php, .phtml)</p>
+        </div>
+        <div class="supported-card">
+          <h3>JavaScript i style</h3>
+          <p>JavaScript (.js, .mjs, .cjs), JSX (.jsx), TypeScript (.ts, .mts, .cts), TSX (.tsx), CSS (.css), SCSS (.scss), Sass (.sass), Less (.less)</p>
+        </div>
+        <div class="supported-card">
+          <h3>Systemowe i kompilowane</h3>
+          <p>C (.c, .h), C++ (.cpp, .hpp, .cc, .cxx), C# (.cs), Java (.java), Kotlin (.kt, .kts), Go (.go), Rust (.rs), Swift (.swift), Dart (.dart), Scala (.scala), Assembly (.asm, .s)</p>
+        </div>
+        <div class="supported-card">
+          <h3>Skryptowe</h3>
+          <p>Python (.py, .pyw, .pyi), Ruby (.rb), Perl (.pl, .pm), Bash / Shell (.sh, .bash, .zsh), PowerShell (.ps1, .psm1), Batch (.bat, .cmd), Lua (.lua), R (.r)</p>
+        </div>
+        <div class="supported-card">
+          <h3>Dane i konfiguracja</h3>
+          <p>JSONC / JSON5 (.jsonc, .json5), YAML (.yaml, .yml), TOML (.toml), INI / CFG / ENV / Properties (.ini, .cfg, .conf, .env, .properties), Dockerfile, Makefile, CMake (CMakeLists.txt, .cmake), Terraform / HCL (.tf, .hcl), Nginx / Apache (.nginx, .htaccess)</p>
+        </div>
+        <div class="supported-card">
+          <h3>Bazy danych i inne</h3>
+          <p>SQL (.sql), GraphQL (.graphql, .gql), Haskell (.hs), Elixir (.ex, .exs), Erlang (.erl), Clojure / Lisp (.clj, .cljs, .lisp, .scm), LaTeX (.tex, .sty, .bib), MATLAB (.m)</p>
+        </div>
+      </div>
+    </details>
+  </div>
+
+  <script>
+    (() => {
+      'use strict';
+
+      const utf8Encoder = new TextEncoder();
+
+      
+      function byteLength(str) {
+        return utf8Encoder.encode(str).length;
+      }
+
+      function formatBytes(bytes) {
+        if (bytes < 1024) return `${bytes} B`;
+        if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1).replace('.', ',')} KB`;
+        return `${(bytes / (1024 * 1024)).toFixed(1).replace('.', ',')} MB`;
+      }
+
+      function createSizeSummaryElement(beforeBytes, afterBytes) {
+        const diff = Math.max(0, beforeBytes - afterBytes);
+        const pct = beforeBytes > 0 ? Math.round((diff / beforeBytes) * 100) : 0;
+
+        const wrap = document.createElement('span');
+        wrap.className = 'size-summary';
+        wrap.appendChild(document.createTextNode(`${formatBytes(beforeBytes)} → ${formatBytes(afterBytes)} (`));
+
+        const delta = document.createElement('span');
+        if (diff > 0) {
+          delta.className = 'size-saving';
+          delta.textContent = `−${formatBytes(diff)} · −${pct}%`;
+        } else {
+          delta.textContent = '0 B · 0%';
+        }
+
+        wrap.appendChild(delta);
+        wrap.appendChild(document.createTextNode(')'));
+        return wrap;
+      }
+
+      
+      const LAYER_NAMES = {
+        html: 'HTML',
+        xml: 'XML',
+        svg: 'SVG',
+        md: 'Markdown',
+        js: 'JavaScript',
+        jsx: 'JSX',
+        ts: 'TypeScript',
+        tsx: 'TSX',
+        css: 'CSS',
+        scss: 'SCSS',
+        sass: 'Sass',
+        less: 'Less',
+        php: 'PHP',
+        py: 'Python',
+        java: 'Java',
+        kt: 'Kotlin',
+        c: 'C',
+        cpp: 'C++',
+        cs: 'C#',
+        go: 'Go',
+        rs: 'Rust',
+        swift: 'Swift',
+        dart: 'Dart',
+        scala: 'Scala',
+        rb: 'Ruby',
+        pl: 'Perl',
+        sh: 'Shell',
+        ps1: 'PowerShell',
+        bat: 'Batch',
+        sql: 'SQL',
+        lua: 'Lua',
+        r: 'R',
+        jsonc: 'JSONC',
+        yaml: 'YAML',
+        toml: 'TOML',
+        ini: 'INI',
+        dockerfile: 'Dockerfile',
+        makefile: 'Makefile',
+        cmake: 'CMake',
+        graphql: 'GraphQL',
+        hcl: 'HCL',
+        nginx: 'Nginx',
+        hs: 'Haskell',
+        ex: 'Elixir',
+        erl: 'Erlang',
+        lisp: 'Lisp',
+        asm: 'Assembly',
+        tex: 'LaTeX',
+        matlab: 'MATLAB',
+      };
+
+      function detectLanguage(filename, content) {
+        const lower = (filename || '').toLowerCase();
+        const base = lower.split(/[/\\]/).pop();
+
+        if (base === 'dockerfile' || base.startsWith('dockerfile.')) return 'dockerfile';
+        if (base === 'makefile' || base === 'gnumakefile') return 'makefile';
+        if (base === 'cmakelists.txt') return 'cmake';
+        if (base === '.env' || base.startsWith('.env.')) return 'ini';
+        if (base === '.htaccess' || base === 'nginx.conf') return 'nginx';
+        if (base === '.gitignore' || base === '.dockerignore') return 'sh';
+
+        const dot = base.lastIndexOf('.');
+        const ext = dot !== -1 ? base.slice(dot) : '';
+
+        const extMap = {
+          '.html': 'html', '.htm': 'html', '.xhtml': 'html',
+          '.vue': 'html', '.svelte': 'html',
+          '.xml': 'xml', '.svg': 'svg',
+          '.md': 'md', '.mdx': 'md',
+          '.php': 'php', '.phtml': 'php',
+          '.js': 'js', '.mjs': 'js', '.cjs': 'js',
+          '.jsx': 'jsx', '.ts': 'ts', '.mts': 'ts', '.cts': 'ts', '.tsx': 'tsx',
+          '.css': 'css', '.scss': 'scss', '.sass': 'sass', '.less': 'less',
+          '.jsonc': 'jsonc', '.json5': 'jsonc',
+          '.c': 'c', '.h': 'c',
+          '.cpp': 'cpp', '.cc': 'cpp', '.cxx': 'cpp', '.hpp': 'cpp', '.hh': 'cpp',
+          '.cs': 'cs', '.java': 'java', '.kt': 'kt', '.kts': 'kt',
+          '.go': 'go', '.rs': 'rs', '.swift': 'swift', '.dart': 'dart', '.scala': 'scala',
+          '.py': 'py', '.pyw': 'py', '.pyi': 'py',
+          '.rb': 'rb', '.pl': 'pl', '.pm': 'pl',
+          '.sh': 'sh', '.bash': 'sh', '.zsh': 'sh',
+          '.ps1': 'ps1', '.psm1': 'ps1',
+          '.bat': 'bat', '.cmd': 'bat',
+          '.sql': 'sql', '.lua': 'lua', '.r': 'r',
+          '.yaml': 'yaml', '.yml': 'yaml', '.toml': 'toml',
+          '.ini': 'ini', '.cfg': 'ini', '.conf': 'ini', '.env': 'ini', '.properties': 'ini',
+          '.cmake': 'cmake',
+          '.graphql': 'graphql', '.gql': 'graphql',
+          '.tf': 'hcl', '.tfvars': 'hcl', '.hcl': 'hcl',
+          '.nginx': 'nginx',
+          '.hs': 'hs', '.ex': 'ex', '.exs': 'ex', '.erl': 'erl',
+          '.clj': 'lisp', '.cljs': 'lisp', '.lisp': 'lisp', '.scm': 'lisp',
+          '.asm': 'asm', '.s': 'asm',
+          '.tex': 'tex', '.sty': 'tex', '.bib': 'tex',
+          '.m': 'matlab',
+        };
+
+        if (extMap[ext]) return extMap[ext];
+
+        if (content.startsWith('#!')) {
+          const nl = content.indexOf('\n');
+          const first = content.slice(0, nl === -1 ? content.length : nl).toLowerCase();
+          if (first.includes('python')) return 'py';
+          if (first.includes('node') || first.includes('deno') || first.includes('bun')) return 'js';
+          if (first.includes('php')) return 'php';
+          if (first.includes('ruby')) return 'rb';
+          if (first.includes('perl')) return 'pl';
+          return 'sh';
+        }
+        if (/^\s*<!DOCTYPE html/i.test(content) || /<html[\s>]/i.test(content)) return 'html';
+        if (/^\s*<\?php/i.test(content)) return 'php';
+        return 'js';
+      }
+
+      
+      function isRegexContext(code, idx) {
+        let j = idx - 1;
+        while (j >= 0 && /\s/.test(code[j])) j--;
+        if (j < 0) return true;
+        if ('=(,[!&|?:;{}~^+-*%<>'.includes(code[j])) return true;
+        let k = j;
+        while (k >= 0 && /[A-Za-z0-9_$]/.test(code[k])) k--;
+        const word = code.slice(k + 1, j + 1);
+        return ['return', 'throw', 'case', 'in', 'of', 'typeof', 'void', 'delete', 'new', 'else', 'do'].includes(word);
+      }
+
+      function scanCLike(code, lang, opts = {}, offset = 0, out = []) {
+        const len = code.length;
+        const allowLine = opts.allowLine !== false;
+        const allowBlock = opts.allowBlock !== false;
+        const allowHash = !!opts.allowHash;
+        const allowJsx = !!opts.allowJsx;
+        const allowRegex = !!opts.allowRegex;
+        const hasBacktick = !!opts.hasBacktick;
+        const nested = !!opts.nested;
+        const isRust = !!opts.isRust;
+        const isPhp = !!opts.isPhp;
+        const isCssUrl = !!opts.isCssUrl;
+        let i = 0;
+
+        while (i < len) {
+          const ch = code[i];
+          const next = code[i + 1];
+
+          
+          if (allowJsx && ch === '{' && next === '/' && code[i + 2] === '*') {
+            const end = code.indexOf('*/', i + 3);
+            if (end !== -1) {
+              let close = end + 2;
+              while (close < len && /\s/.test(code[close])) close++;
+              if (code[close] === '}') {
+                const txt = code.slice(i, close + 1);
+                out.push({ start: offset + i, end: offset + close + 1, lang, kind: txt.includes('\n') ? 'multi' : 'multi' });
+                i = close + 1;
+                continue;
+              }
+            }
+          }
+
+          
+          if (isRust && ch === 'r' && (next === '"' || next === '#')) {
+            let h = 0;
+            let j = i + 1;
+            while (j < len && code[j] === '#') { h++; j++; }
+            if (code[j] === '"') {
+              const close = '"' + '#'.repeat(h);
+              const end = code.indexOf(close, j + 1);
+              if (end !== -1) { i = end + close.length; continue; }
+            }
+          }
+
+          
+          if (isRust && ch === "'") {
+            if (next === '\\') {
+              let j = i + 2;
+              while (j < len && code[j] !== "'" && code[j] !== '\n') j++;
+              if (code[j] === "'") { i = j + 1; continue; }
+            } else if (i + 2 < len && code[i + 2] === "'") {
+              i += 3;
+              continue;
+            } else {
+              i++;
+              continue;
+            }
+          }
+
+          
+          if (isCssUrl && (ch === 'u' || ch === 'U') && /^url\s*\(/i.test(code.slice(i, i + 10))) {
+            const end = code.indexOf(')', i);
+            if (end !== -1) { i = end + 1; continue; }
+          }
+
+          
+          if (ch === '"' || ch === "'" || (hasBacktick && ch === '`')) {
+            const quote = ch;
+            i++;
+            while (i < len) {
+              if (code[i] === '\\' && i + 1 < len) { i += 2; continue; }
+              if (code[i] === quote) { i++; break; }
+              i++;
+            }
+            continue;
+          }
+
+          
+          if (allowLine && ch === '/' && next === '/') {
+            let end = code.indexOf('\n', i);
+            if (end === -1) end = len;
+            if (isPhp) {
+              const closePhp = code.indexOf('?>', i);
+              if (closePhp !== -1 && closePhp < end) end = closePhp;
+            }
+            out.push({ start: offset + i, end: offset + end, lang, kind: 'single' });
+            i = end;
+            continue;
+          }
+
+          
+          if (allowHash && ch === '#' && !(isPhp && next === '[')) {
+            let end = code.indexOf('\n', i);
+            if (end === -1) end = len;
+            if (isPhp) {
+              const closePhp = code.indexOf('?>', i);
+              if (closePhp !== -1 && closePhp < end) end = closePhp;
+            }
+            out.push({ start: offset + i, end: offset + end, lang, kind: 'single' });
+            i = end;
+            continue;
+          }
+
+          
+          if (allowBlock && ch === '/' && next === '*') {
+            let j = i + 2;
+            let depth = 1;
+            while (j < len && depth > 0) {
+              if (nested && code[j] === '/' && code[j + 1] === '*') { depth++; j += 2; }
+              else if (code[j] === '*' && code[j + 1] === '/') { depth--; j += 2; }
+              else j++;
+            }
+            out.push({ start: offset + i, end: offset + j, lang, kind: 'multi' });
+            i = j;
+            continue;
+          }
+
+          
+          if (allowRegex && ch === '/' && next !== '/' && next !== '*' && isRegexContext(code, i)) {
+            let j = i + 1;
+            let inClass = false;
+            let ok = false;
+            while (j < len) {
+              const rc = code[j];
+              if (rc === '\n') break;
+              if (rc === '\\' && j + 1 < len) { j += 2; continue; }
+              if (rc === '[') inClass = true;
+              else if (rc === ']') inClass = false;
+              else if (rc === '/' && !inClass) { ok = true; j++; break; }
+              j++;
+            }
+            if (ok) {
+              while (j < len && /[a-z]/i.test(code[j])) j++;
+              i = j;
+              continue;
+            }
+          }
+
+          i++;
+        }
+
+        return out;
+      }
+
+      function scanHTML(code, baseLang = 'html', offset = 0, out = []) {
+        const len = code.length;
+        const skipScriptTypes = /type\s*=\s*["']?(application\/json|application\/ld\+json|importmap|text\/plain|text\/template)/i;
+        let i = 0;
+
+        while (i < len) {
+          if (code.startsWith('<!--', i)) {
+            const end = code.indexOf('-->', i + 4);
+            if (end !== -1) {
+              const txt = code.slice(i, end + 3);
+              out.push({ start: offset + i, end: offset + end + 3, lang: baseLang, kind: txt.includes('\n') ? 'multi' : 'single' });
+              i = end + 3;
+              continue;
+            }
+          }
+
+          if (code.startsWith('<![CDATA[', i)) {
+            const end = code.indexOf(']]>', i + 9);
+            if (end !== -1) { i = end + 3; continue; }
+          }
+
+          if (code[i] === '<') {
+            const m = code.slice(i, i + 12).match(/^<(script|style|textarea|title)\b/i);
+            if (m) {
+              const tag = m[1].toLowerCase();
+              let j = i + m[0].length;
+              let quote = '';
+              while (j < len) {
+                const c = code[j];
+                if (quote) {
+                  if (c === quote) quote = '';
+                } else if (c === '"' || c === "'") {
+                  quote = c;
+                } else if (c === '>') {
+                  break;
+                }
+                j++;
+              }
+              const openTag = code.slice(i, j + 1);
+              const closeIdx = code.toLowerCase().indexOf(`</${tag}`, j + 1);
+              if (closeIdx !== -1) {
+                const innerStart = j + 1;
+                const inner = code.slice(innerStart, closeIdx);
+                if (tag === 'script' && !skipScriptTypes.test(openTag)) {
+                  const subLang = /lang\s*=\s*["']?ts/i.test(openTag) ? 'ts' : 'js';
+                  scanCLike(inner, subLang, { allowRegex: true, hasBacktick: true }, offset + innerStart, out);
+                } else if (tag === 'style') {
+                  const isScss = /lang\s*=\s*["']?(scss|sass|less)/i.test(openTag);
+                  scanCLike(inner, isScss ? 'scss' : 'css', { allowLine: isScss, isCssUrl: true }, offset + innerStart, out);
+                }
+                i = closeIdx;
+                continue;
+              }
+            }
+          }
+
+          i++;
+        }
+
+        return out;
+      }
+
+      function scanPython(code) {
+        const out = [];
+        const len = code.length;
+        let i = 0;
+
+        while (i < len) {
+          const ch = code[i];
+
+          if ((ch === '"' && code[i + 1] === '"' && code[i + 2] === '"') ||
+              (ch === "'" && code[i + 1] === "'" && code[i + 2] === "'")) {
+            const q = code.slice(i, i + 3);
+            let j = i + 3;
+            while (j < len) {
+              if (code[j] === '\\' && j + 1 < len) { j += 2; continue; }
+              if (code.slice(j, j + 3) === q) { j += 3; break; }
+              j++;
+            }
+            const lineStart = code.lastIndexOf('\n', i - 1) + 1;
+            const before = code.slice(lineStart, i).trim();
+            if (before === '') {
+              out.push({ start: i, end: j, lang: 'py', kind: 'multi' });
+            }
+            i = j;
+            continue;
+          }
+
+          if (ch === '"' || ch === "'") {
+            const q = ch;
+            i++;
+            while (i < len) {
+              if (code[i] === '\\' && i + 1 < len) { i += 2; continue; }
+              if (code[i] === q) { i++; break; }
+              i++;
+            }
+            continue;
+          }
+
+          if (ch === '#') {
+            let end = code.indexOf('\n', i);
+            if (end === -1) end = len;
+            out.push({ start: i, end, lang: 'py', kind: 'single' });
+            i = end;
+            continue;
+          }
+
+          i++;
+        }
+
+        return out;
+      }
+
+      function scanHash(code, lang) {
+        const out = [];
+        const len = code.length;
+        let i = 0;
+
+        while (i < len) {
+          const ch = code[i];
+          const next = code[i + 1];
+
+          if (lang === 'rb' && (i === 0 || code[i - 1] === '\n') && code.startsWith('=begin', i)) {
+            const e = code.indexOf('\n=end', i);
+            if (e !== -1) {
+              const after = code.indexOf('\n', e + 1);
+              const end = after === -1 ? len : after;
+              out.push({ start: i, end, lang, kind: 'multi' });
+              i = end;
+              continue;
+            }
+          }
+
+          if (lang === 'pl' && (i === 0 || code[i - 1] === '\n') && /^=(pod|head\d)/.test(code.slice(i, i + 10))) {
+            const e = code.indexOf('\n=cut', i);
+            if (e !== -1) {
+              const after = code.indexOf('\n', e + 1);
+              const end = after === -1 ? len : after;
+              out.push({ start: i, end, lang, kind: 'multi' });
+              i = end;
+              continue;
+            }
+          }
+
+          if (lang === 'ps1' && ch === '<' && next === '#') {
+            const e = code.indexOf('#>', i + 2);
+            if (e !== -1) {
+              out.push({ start: i, end: e + 2, lang, kind: 'multi' });
+              i = e + 2;
+              continue;
+            }
+          }
+
+          if (ch === '"' || ch === "'") {
+            const q = ch;
+            i++;
+            while (i < len) {
+              if (code[i] === '\\' && i + 1 < len) { i += 2; continue; }
+              if (code[i] === q) { i++; break; }
+              i++;
+            }
+            continue;
+          }
+
+          if ((lang === 'ini' || lang === 'asm') && ch === ';' && (i === 0 || /\s/.test(code[i - 1]))) {
+            let end = code.indexOf('\n', i);
+            if (end === -1) end = len;
+            out.push({ start: i, end, lang, kind: 'single' });
+            i = end;
+            continue;
+          }
+
+          if (ch === '#') {
+            const prev = i > 0 ? code[i - 1] : '\n';
+            if ((lang === 'sh' && (prev === '$' || prev === '{' || prev === '\\')) ||
+                (lang === 'yaml' && i > 0 && !/[\s\r\n]/.test(prev))) {
+              i++;
+              continue;
+            }
+            let end = code.indexOf('\n', i);
+            if (end === -1) end = len;
+            out.push({ start: i, end, lang, kind: 'single' });
+            i = end;
+            continue;
+          }
+
+          i++;
+        }
+
+        return out;
+      }
+
+      function scanComments(code, langId) {
+        const out = [];
+
+        if (langId === 'html' || langId === 'xml' || langId === 'svg') {
+          return scanHTML(code, langId, 0, out);
+        }
+
+        if (langId === 'md') {
+          let i = 0;
+          while (i < code.length) {
+            if (code.startsWith('```', i) || code.startsWith('~~~', i)) {
+              const fence = code.slice(i, i + 3);
+              const e = code.indexOf(fence, i + 3);
+              if (e !== -1) { i = e + 3; continue; }
+            }
+            if (code.startsWith('<!--', i)) {
+              const e = code.indexOf('-->', i + 4);
+              if (e !== -1) {
+                const txt = code.slice(i, e + 3);
+                out.push({ start: i, end: e + 3, lang: 'md', kind: txt.includes('\n') ? 'multi' : 'single' });
+                i = e + 3;
+                continue;
+              }
+            }
+            i++;
+          }
+          return out;
+        }
+
+        if (langId === 'php') {
+          const masked = code.split('');
+          let i = 0;
+          while (i < code.length) {
+            if (code.startsWith('<?php', i) || code.startsWith('<?=', i)) {
+              const start = i + (code.startsWith('<?php', i) ? 5 : 3);
+              const close = code.indexOf('?>', start);
+              const end = close === -1 ? code.length : close;
+              scanCLike(code.slice(start, end), 'php', { allowHash: true, isPhp: true }, start, out);
+              const maskEnd = close === -1 ? code.length : close + 2;
+              for (let k = i; k < maskEnd; k++) {
+                if (masked[k] !== '\n') masked[k] = ' ';
+              }
+              i = maskEnd;
+              continue;
+            }
+            i++;
+          }
+          scanHTML(masked.join(''), 'html', 0, out);
+          return out.sort((a, b) => a.start - b.start);
+        }
+
+        if (langId === 'py') return scanPython(code);
+
+        if (langId === 'css') {
+          return scanCLike(code, 'css', { allowLine: false, isCssUrl: true });
+        }
+
+        if (langId === 'scss' || langId === 'sass' || langId === 'less') {
+          return scanCLike(code, langId, { isCssUrl: true });
+        }
+
+        if (langId === 'js' || langId === 'ts' || langId === 'jsx' || langId === 'tsx' || langId === 'jsonc') {
+          return scanCLike(code, langId, {
+            allowRegex: langId !== 'jsonc',
+            hasBacktick: langId !== 'jsonc',
+            allowJsx: langId === 'jsx' || langId === 'tsx',
+          });
+        }
+
+        if (langId === 'rs') return scanCLike(code, 'rs', { isRust: true, nested: true });
+        if (langId === 'kt' || langId === 'swift') return scanCLike(code, langId, { nested: true });
+        if (langId === 'hcl') return scanCLike(code, 'hcl', { allowHash: true });
+        if (['c', 'cpp', 'cs', 'java', 'go', 'dart', 'scala'].includes(langId)) {
+          return scanCLike(code, langId, { hasBacktick: langId === 'go' });
+        }
+
+        if (['sh', 'rb', 'pl', 'ps1', 'yaml', 'toml', 'ini', 'dockerfile', 'makefile', 'cmake', 'graphql', 'nginx', 'r', 'ex'].includes(langId)) {
+          return scanHash(code, langId);
+        }
+
+        if (langId === 'bat') {
+          code.replace(/^[ \t]*(?:REM\b[^\n]*|::[^\n]*)/gim, (m, off) => {
+            out.push({ start: off, end: off + m.length, lang: 'bat', kind: 'single' });
+          });
+          return out;
+        }
+
+        if (langId === 'sql') {
+          code.replace(/\/\*[\s\S]*?\*\/|--[^\n]*/g, (m, off) => {
+            out.push({ start: off, end: off + m.length, lang: 'sql', kind: m.startsWith('/*') ? 'multi' : 'single' });
+          });
+          return out;
+        }
+
+        if (langId === 'lua') {
+          code.replace(/--\[(=*)\[[\s\S]*?\]\1\]|--[^\n]*/g, (m, eq, off) => {
+            out.push({ start: off, end: off + m.length, lang: 'lua', kind: m.startsWith('--[') ? 'multi' : 'single' });
+          });
+          return out;
+        }
+
+        if (langId === 'hs') {
+          code.replace(/\{-[\s\S]*?-\}|--[^\n]*/g, (m, off) => {
+            out.push({ start: off, end: off + m.length, lang: 'hs', kind: m.startsWith('{-') ? 'multi' : 'single' });
+          });
+          return out;
+        }
+
+        if (langId === 'tex' || langId === 'erl' || langId === 'matlab') {
+          code.replace(/(?<!\\)%[^\n]*/g, (m, off) => {
+            out.push({ start: off, end: off + m.length, lang: langId, kind: 'single' });
+          });
+          return out;
+        }
+
+        if (langId === 'lisp' || langId === 'asm') {
+          code.replace(/;[^\n]*/g, (m, off) => {
+            out.push({ start: off, end: off + m.length, lang: langId, kind: 'single' });
+          });
+          return out;
+        }
+
+        return out;
+      }
+
+      
+      const CRC_TABLE = (() => {
+        const table = new Uint32Array(256);
+        for (let i = 0; i < 256; i++) {
+          let c = i;
+          for (let k = 0; k < 8; k++) {
+            c = (c & 1) ? (0xEDB88320 ^ (c >>> 1)) : (c >>> 1);
+          }
+          table[i] = c >>> 0;
+        }
+        return table;
+      })();
+
+      function crc32(bytes) {
+        let c = 0xFFFFFFFF;
+        for (let i = 0; i < bytes.length; i++) {
+          c = CRC_TABLE[(c ^ bytes[i]) & 0xFF] ^ (c >>> 8);
+        }
+        return (c ^ 0xFFFFFFFF) >>> 0;
+      }
+
+      function buildZipBlob(entries) {
+        const localParts = [];
+        const centralParts = [];
+        let offset = 0;
+        const usedNames = new Map();
+
+        for (const entry of entries) {
+          let name = entry.name;
+          if (usedNames.has(name)) {
+            const count = usedNames.get(name) + 1;
+            usedNames.set(name, count);
+            const dot = name.lastIndexOf('.');
+            name = dot === -1 ? `${name} (${count})` : `${name.slice(0, dot)} (${count})${name.slice(dot)}`;
+          } else {
+            usedNames.set(name, 1);
+          }
+
+          const nameBytes = utf8Encoder.encode(name);
+          const dataBytes = utf8Encoder.encode(entry.content);
+          const crc = crc32(dataBytes);
+          const size = dataBytes.length;
+
+          const lfh = new Uint8Array(30 + nameBytes.length);
+          const lv = new DataView(lfh.buffer);
+          lv.setUint32(0, 0x04034b50, true);
+          lv.setUint16(4, 20, true);
+          lv.setUint16(6, 0x0800, true);
+          lv.setUint16(8, 0, true);
+          lv.setUint32(14, crc, true);
+          lv.setUint32(18, size, true);
+          lv.setUint32(22, size, true);
+          lv.setUint16(26, nameBytes.length, true);
+          lfh.set(nameBytes, 30);
+          localParts.push(lfh, dataBytes);
+
+          const cdh = new Uint8Array(46 + nameBytes.length);
+          const cv = new DataView(cdh.buffer);
+          cv.setUint32(0, 0x02014b50, true);
+          cv.setUint16(4, 20, true);
+          cv.setUint16(6, 20, true);
+          cv.setUint16(8, 0x0800, true);
+          cv.setUint32(16, crc, true);
+          cv.setUint32(20, size, true);
+          cv.setUint32(24, size, true);
+          cv.setUint16(28, nameBytes.length, true);
+          cv.setUint32(42, offset, true);
+          cdh.set(nameBytes, 46);
+          centralParts.push(cdh);
+
+          offset += lfh.length + dataBytes.length;
+        }
+
+        const centralSize = centralParts.reduce((sum, part) => sum + part.length, 0);
+        const eocd = new Uint8Array(22);
+        const ev = new DataView(eocd.buffer);
+        ev.setUint32(0, 0x06054b50, true);
+        ev.setUint16(8, entries.length, true);
+        ev.setUint16(10, entries.length, true);
+        ev.setUint32(12, centralSize, true);
+        ev.setUint32(16, offset, true);
+
+        return new Blob([...localParts, ...centralParts, eocd], { type: 'application/zip' });
+      }
+
+      
+      let fileItems = [];
+      let nextId = 1;
+
+      const dropzone = document.getElementById('dropzone');
+      const pickLabel = document.getElementById('pickLabel');
+      const fileInput = document.getElementById('fileInput');
+      const bulkBar = document.getElementById('bulkBar');
+      const bulkCount = document.getElementById('bulkCount');
+      const bulkSize = document.getElementById('bulkSize');
+      const btnDownloadAll = document.getElementById('btnDownloadAll');
+      const btnClearAll = document.getElementById('btnClearAll');
+      const fileList = document.getElementById('fileList');
+
+      function readFileText(file) {
+        if (typeof file.text === 'function') {
+          return file.text().catch(() => readWithFileReader(file));
+        }
+        return readWithFileReader(file);
+      }
+
+      function readWithFileReader(file) {
+        return new Promise((resolve, reject) => {
+          const reader = new FileReader();
+          reader.onload = () => resolve(typeof reader.result === 'string' ? reader.result : '');
+          reader.onerror = () => reject(reader.error || new Error('Błąd odczytu pliku'));
+          reader.readAsText(file);
+        });
+      }
+
+      async function addFiles(files) {
+        if (!files || !files.length) return;
+        const loaded = await Promise.all(
+          files.map(async file => {
+            const content = await readFileText(file);
+            const langId = detectLanguage(file.name, content);
+            const comments = scanComments(content, langId);
+            const layers = [...new Set(comments.map(c => c.lang))];
+            return {
+              id: nextId++,
+              name: file.name,
+              content,
+              beforeBytes: byteLength(content),
+              langId,
+              comments,
+              selectedLayers: new Set(layers),
+              mode: 'all',
+              showPreview: false,
+            };
+          })
+        );
+        fileItems = fileItems.concat(loaded);
+        render();
+      }
+
+      function stripWithRemovedLines(source, ranges) {
+        if (!ranges || ranges.length === 0) return source;
+
+        const sorted = ranges
+          .filter(r => r.end > r.start)
+          .sort((a, b) => a.start - b.start);
+
+        const merged = [];
+        for (const r of sorted) {
+          const last = merged[merged.length - 1];
+          if (last && r.start <= last.end) {
+            last.end = Math.max(last.end, r.end);
+          } else {
+            merged.push({ start: r.start, end: r.end });
+          }
+        }
+
+        let out = '';
+        let pos = 0;
+        let rIdx = 0;
+        const len = source.length;
+
+        while (pos < len) {
+          let lineEnd = pos;
+          while (lineEnd < len && source[lineEnd] !== '\n' && source[lineEnd] !== '\r') {
+            lineEnd++;
+          }
+          let nextPos = lineEnd;
+          if (lineEnd < len) {
+            nextPos = (source[lineEnd] === '\r' && source[lineEnd + 1] === '\n')
+              ? lineEnd + 2
+              : lineEnd + 1;
+          }
+          const lineBreak = source.slice(lineEnd, nextPos);
+
+          while (rIdx < merged.length && merged[rIdx].end <= pos) {
+            rIdx++;
+          }
+
+          let kept = '';
+          let cursor = pos;
+          let hadComment = false;
+          let scanIdx = rIdx;
+
+          while (scanIdx < merged.length && merged[scanIdx].start < lineEnd) {
+            const r = merged[scanIdx];
+            hadComment = true;
+            if (r.start > cursor) {
+              kept += source.slice(cursor, r.start);
+            }
+            cursor = Math.max(cursor, Math.min(r.end, lineEnd));
+            if (r.end <= lineEnd) {
+              scanIdx++;
+            } else {
+              break;
+            }
+          }
+
+          if (cursor < lineEnd) {
+            kept += source.slice(cursor, lineEnd);
+          }
+          rIdx = scanIdx;
+
+          if (hadComment && kept.trim() === '') {
+            pos = nextPos;
+            continue;
+          }
+
+          if (hadComment) {
+            kept = kept.replace(/[ \t]+$/, '');
+          }
+
+          out += kept + lineBreak;
+          pos = nextPos;
+        }
+
+        return out;
+      }
+
+      function getChosenComments(item) {
+        return item.comments.filter(c => {
+          if (!item.selectedLayers.has(c.lang)) return false;
+          if (item.mode === 'all') return true;
+          return c.kind === item.mode;
+        });
+      }
+
+      function computeResult(item) {
+        const chosen = getChosenComments(item);
+        const cleaned = stripWithRemovedLines(item.content, chosen);
+        return {
+          chosen,
+          cleaned,
+          afterBytes: byteLength(cleaned),
+        };
+      }
+
+      function formatFileCount(n) {
+        if (n === 1) return '1 plik';
+        const mod10 = n % 10;
+        const mod100 = n % 100;
+        if (mod10 >= 2 && mod10 <= 4 && (mod100 < 12 || mod100 > 14)) return `${n} pliki`;
+        return `${n} plików`;
+      }
+
+      function downloadBlob(blob, filename) {
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = filename;
+        document.body.appendChild(a);
+        a.click();
+        a.remove();
+        setTimeout(() => URL.revokeObjectURL(url), 1000);
+      }
+
+      function copyToClipboard(text, btn) {
+        const confirm = () => {
+          const prev = btn.textContent;
+          btn.textContent = 'Skopiowano!';
+          setTimeout(() => { btn.textContent = prev; }, 1500);
+        };
+        if (navigator.clipboard && window.isSecureContext) {
+          navigator.clipboard.writeText(text).then(confirm).catch(() => fallbackCopy(text, confirm));
+        } else {
+          fallbackCopy(text, confirm);
+        }
+      }
+
+      function fallbackCopy(text, cb) {
+        const ta = document.createElement('textarea');
+        ta.value = text;
+        ta.style.position = 'fixed';
+        ta.style.opacity = '0';
+        document.body.appendChild(ta);
+        ta.select();
+        try { document.execCommand('copy'); } catch (_) {}
+        ta.remove();
+        cb();
+      }
+
+      function renderHighlighted(container, text, ranges) {
+        container.textContent = '';
+        const sorted = [...ranges].sort((a, b) => a.start - b.start);
+        let cursor = 0;
+
+        for (const r of sorted) {
+          if (r.start < cursor) continue;
+          if (r.start > cursor) {
+            container.appendChild(document.createTextNode(text.slice(cursor, r.start)));
+          }
+          const mark = document.createElement('mark');
+          mark.textContent = text.slice(r.start, r.end);
+          container.appendChild(mark);
+          cursor = r.end;
+        }
+
+        if (cursor < text.length) {
+          container.appendChild(document.createTextNode(text.slice(cursor)));
+        }
+      }
+
+      function render() {
+        fileList.textContent = '';
+
+        let totalBefore = 0;
+        let totalAfter = 0;
+        const computed = new Map();
+
+        for (const item of fileItems) {
+          const res = computeResult(item);
+          computed.set(item.id, res);
+          totalBefore += item.beforeBytes;
+          totalAfter += res.afterBytes;
+        }
+
+        bulkBar.classList.toggle('visible', fileItems.length > 0);
+        if (fileItems.length > 0) {
+          bulkCount.textContent = formatFileCount(fileItems.length);
+          bulkSize.textContent = '';
+          bulkSize.appendChild(createSizeSummaryElement(totalBefore, totalAfter));
+        }
+
+        for (const item of fileItems) {
+          const res = computed.get(item.id);
+          const presentLayers = [...new Set(item.comments.map(c => c.lang))];
+
+          const card = document.createElement('div');
+          card.className = 'file-card';
+
+          
+          const header = document.createElement('div');
+          header.className = 'file-header';
+
+          const titleWrap = document.createElement('div');
+          titleWrap.className = 'file-title-wrap';
+
+          const nameEl = document.createElement('span');
+          nameEl.className = 'file-name';
+          nameEl.textContent = item.name;
+
+          const badge = document.createElement('span');
+          badge.className = 'badge';
+          badge.textContent = presentLayers.length > 0
+            ? presentLayers.map(l => LAYER_NAMES[l] || l.toUpperCase()).join(' / ')
+            : (LAYER_NAMES[item.langId] || item.langId.toUpperCase());
+
+          titleWrap.append(nameEl, badge);
+
+          const headerRight = document.createElement('div');
+          headerRight.className = 'file-header-right';
+          headerRight.appendChild(createSizeSummaryElement(item.beforeBytes, res.afterBytes));
+
+          const btnRemove = document.createElement('button');
+          btnRemove.type = 'button';
+          btnRemove.className = 'btn-remove';
+          btnRemove.setAttribute('aria-label', `Usuń plik ${item.name}`);
+          btnRemove.textContent = '×';
+          btnRemove.addEventListener('click', () => {
+            fileItems = fileItems.filter(f => f.id !== item.id);
+            render();
+          });
+
+          headerRight.appendChild(btnRemove);
+          header.append(titleWrap, headerRight);
+          card.appendChild(header);
+
+          
+          const body = document.createElement('div');
+          body.className = 'file-body';
+
+          if (item.comments.length === 0) {
+            const p = document.createElement('p');
+            p.className = 'info-text';
+            p.textContent = 'Nie wykryto komentarzy w tym pliku.';
+            body.appendChild(p);
+          } else {
+            
+            if (presentLayers.length > 1) {
+              const q1 = document.createElement('div');
+              q1.className = 'question-block';
+
+              const t1 = document.createElement('h4');
+              t1.className = 'question-title';
+              t1.textContent = 'Z których części pliku usunąć komentarze?';
+
+              const opts = document.createElement('div');
+              opts.className = 'layer-options';
+
+              for (const layer of presentLayers) {
+                const count = item.comments.filter(c => c.lang === layer).length;
+                const chip = document.createElement('label');
+                chip.className = 'layer-chip';
+
+                const cb = document.createElement('input');
+                cb.type = 'checkbox';
+                cb.checked = item.selectedLayers.has(layer);
+                cb.addEventListener('change', () => {
+                  if (cb.checked) item.selectedLayers.add(layer);
+                  else item.selectedLayers.delete(layer);
+                  render();
+                });
+
+                const lName = document.createElement('span');
+                lName.textContent = LAYER_NAMES[layer] || layer.toUpperCase();
+
+                const lCount = document.createElement('span');
+                lCount.className = 'layer-count';
+                lCount.textContent = `(${count})`;
+
+                chip.append(cb, lName, lCount);
+                opts.appendChild(chip);
+              }
+
+              q1.append(t1, opts);
+              body.appendChild(q1);
+            }
+
+            
+            const inSelected = item.comments.filter(c => item.selectedLayers.has(c.lang));
+            const singleCount = inSelected.filter(c => c.kind === 'single').length;
+            const multiCount = inSelected.filter(c => c.kind === 'multi').length;
+
+            const q2 = document.createElement('div');
+            q2.className = 'question-block';
+
+            if (singleCount > 0 && multiCount > 0) {
+              const t2 = document.createElement('h4');
+              t2.className = 'question-title';
+              t2.textContent = 'Jakie komentarze usunąć?';
+
+              const pills = document.createElement('div');
+              pills.className = 'radio-pills';
+
+              const modes = [
+                ['all', `Wszystkie (${inSelected.length})`],
+                ['single', `Tylko jednoliniowe (${singleCount})`],
+                ['multi', `Tylko wieloliniowe / blokowe (${multiCount})`],
+              ];
+
+              for (const [value, labelText] of modes) {
+                const pill = document.createElement('label');
+                pill.className = `radio-pill${item.mode === value ? ' active' : ''}`;
+
+                const radio = document.createElement('input');
+                radio.type = 'radio';
+                radio.name = `mode-${item.id}`;
+                radio.value = value;
+                radio.checked = item.mode === value;
+                radio.addEventListener('change', () => {
+                  item.mode = value;
+                  render();
+                });
+
+                pill.append(radio, document.createTextNode(labelText));
+                pills.appendChild(pill);
+              }
+
+              q2.append(t2, pills);
+              body.appendChild(q2);
+            } else if (singleCount > 0) {
+              item.mode = 'all';
+              const p = document.createElement('p');
+              p.className = 'info-text';
+              p.textContent = `Wykryto wyłącznie komentarze jednoliniowe (${singleCount}).`;
+              q2.appendChild(p);
+              body.appendChild(q2);
+            } else if (multiCount > 0) {
+              item.mode = 'all';
+              const p = document.createElement('p');
+              p.className = 'info-text';
+              p.textContent = `Wykryto wyłącznie komentarze wieloliniowe / blokowe (${multiCount}).`;
+              q2.appendChild(p);
+              body.appendChild(q2);
+            } else {
+              const p = document.createElement('p');
+              p.className = 'info-text';
+              p.textContent = 'Nie wybrano żadnej warstwy z komentarzami.';
+              q2.appendChild(p);
+              body.appendChild(q2);
+            }
+          }
+
+          
+          const actions = document.createElement('div');
+          actions.className = 'file-actions';
+
+          const btnPreview = document.createElement('button');
+          btnPreview.type = 'button';
+          btnPreview.className = 'btn btn-sm';
+          btnPreview.textContent = item.showPreview ? 'Ukryj podgląd' : 'Pokaż podgląd';
+          btnPreview.addEventListener('click', () => {
+            item.showPreview = !item.showPreview;
+            render();
+          });
+
+          const btnCopy = document.createElement('button');
+          btnCopy.type = 'button';
+          btnCopy.className = 'btn btn-sm';
+          btnCopy.textContent = 'Kopiuj wynik';
+          btnCopy.addEventListener('click', () => copyToClipboard(res.cleaned, btnCopy));
+
+          const btnDownload = document.createElement('button');
+          btnDownload.type = 'button';
+          btnDownload.className = 'btn btn-sm btn-primary';
+          btnDownload.textContent = 'Pobierz plik';
+          btnDownload.addEventListener('click', () => {
+            downloadBlob(new Blob([res.cleaned], { type: 'text/plain;charset=utf-8' }), item.name);
+          });
+
+          actions.append(btnPreview, btnCopy, btnDownload);
+          body.appendChild(actions);
+
+          
+          if (item.showPreview) {
+            const pWrap = document.createElement('div');
+            pWrap.className = 'preview-container';
+
+            const grid = document.createElement('div');
+            grid.className = 'preview-grid';
+
+            const colBefore = document.createElement('div');
+            colBefore.className = 'preview-col';
+            const headBefore = document.createElement('div');
+            headBefore.className = 'preview-head';
+            headBefore.innerHTML = '<span>Przed</span>';
+            const sizeBefore = document.createElement('span');
+            sizeBefore.textContent = formatBytes(item.beforeBytes);
+            headBefore.appendChild(sizeBefore);
+
+            const preBefore = document.createElement('pre');
+            preBefore.className = 'preview-code';
+            renderHighlighted(preBefore, item.content, res.chosen);
+            colBefore.append(headBefore, preBefore);
+
+            const colAfter = document.createElement('div');
+            colAfter.className = 'preview-col';
+            const headAfter = document.createElement('div');
+            headAfter.className = 'preview-head';
+            headAfter.innerHTML = '<span>Po</span>';
+            const sizeAfter = document.createElement('span');
+            sizeAfter.textContent = formatBytes(res.afterBytes);
+            headAfter.appendChild(sizeAfter);
+
+            const preAfter = document.createElement('pre');
+            preAfter.className = 'preview-code';
+            preAfter.textContent = res.cleaned;
+            colAfter.append(headAfter, preAfter);
+
+            grid.append(colBefore, colAfter);
+            pWrap.appendChild(grid);
+            body.appendChild(pWrap);
+          }
+
+          card.appendChild(body);
+          fileList.appendChild(card);
+        }
+      }
+
+      
+      window.addEventListener('dragover', e => e.preventDefault());
+      window.addEventListener('drop', e => e.preventDefault());
+
+      pickLabel.addEventListener('keydown', e => {
+        if (e.key === 'Enter' || e.key === ' ') {
+          e.preventDefault();
+          fileInput.click();
+        }
+      });
+
+      dropzone.addEventListener('click', e => {
+        if (e.target.closest('label, button, input, a')) return;
+        fileInput.click();
+      });
+
+      fileInput.addEventListener('change', async () => {
+        const picked = Array.from(fileInput.files || []);
+        fileInput.value = '';
+        if (!picked.length) return;
+        await addFiles(picked);
+      });
+
+      ['dragenter', 'dragover'].forEach(evtName => {
+        dropzone.addEventListener(evtName, e => {
+          e.preventDefault();
+          dropzone.classList.add('drag-over');
+        });
+      });
+
+      dropzone.addEventListener('dragleave', e => {
+        if (!dropzone.contains(e.relatedTarget)) {
+          dropzone.classList.remove('drag-over');
+        }
+      });
+
+      dropzone.addEventListener('drop', async e => {
+        e.preventDefault();
+        dropzone.classList.remove('drag-over');
+        const dropped = Array.from((e.dataTransfer && e.dataTransfer.files) || []);
+        await addFiles(dropped);
+      });
+
+      btnDownloadAll.addEventListener('click', () => {
+        if (!fileItems.length) return;
+        if (fileItems.length === 1) {
+          const item = fileItems[0];
+          const res = computeResult(item);
+          downloadBlob(new Blob([res.cleaned], { type: 'text/plain;charset=utf-8' }), item.name);
+          return;
+        }
+        try {
+          const entries = fileItems.map(item => ({
+            name: item.name,
+            content: computeResult(item).cleaned,
+          }));
+          downloadBlob(buildZipBlob(entries), 'comment-stripper.zip');
+        } catch (_) {
+          for (const item of fileItems) {
+            const res = computeResult(item);
+            downloadBlob(new Blob([res.cleaned], { type: 'text/plain;charset=utf-8' }), item.name);
+          }
+        }
+      });
+
+      btnClearAll.addEventListener('click', () => {
+        fileItems = [];
+        render();
+      });
+    })();
+  </script>
+</body>
+</html>
